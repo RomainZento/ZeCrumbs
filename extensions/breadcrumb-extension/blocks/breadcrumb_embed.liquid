@@ -1,0 +1,196 @@
+{{ 'breadcrumb.css' | asset_url | stylesheet_tag }}
+
+{%- if block.settings.enable_globally -%}
+  {%- if template.name != 'index' -%}
+    {%- capture breadcrumb_html -%}
+      <div id="breadcrumb-embed-{{ block.id }}" class="breadcrumb-block-wrapper" 
+           style="--padding-top: {{ block.settings.padding_top }}px; 
+                  --padding-bottom: {{ block.settings.padding_bottom }}px;
+                  --text-color: {{ block.settings.text_color }};
+                  --link-color: {{ block.settings.link_color }};
+                  --hover-color: {{ block.settings.hover_color }};">
+        <div class="breadcrumb-container page-width">
+          {% render 'breadcrumb', 
+            menu: block.settings.menu,
+            show_home: block.settings.show_home,
+            show_menu_path: block.settings.show_menu_path,
+            show_collection: block.settings.show_collection,
+            show_current: block.settings.show_current,
+            separator: block.settings.separator,
+            separator_type: block.settings.separator_type,
+            separator_svg: block.settings.separator_svg
+          %}
+        </div>
+      </div>
+    {%- endcapture -%}
+
+    <template id="breadcrumb-template-{{ block.id }}">
+      {{ breadcrumb_html }}
+    </template>
+
+    <script>
+      (function() {
+        const injectBreadcrumb = () => {
+          const template = document.getElementById('breadcrumb-template-{{ block.id }}');
+          if (!template) return;
+          
+          const targetSelector = "{{ block.settings.injection_selector | default: 'main' }}";
+          const placement = "{{ block.settings.injection_placement | default: 'before' }}";
+          const targetElement = document.querySelector(targetSelector);
+          
+          if (targetElement && !document.getElementById('breadcrumb-embed-{{ block.id }}')) {
+            const content = template.content.cloneNode(true);
+            if (placement === 'before') {
+              targetElement.parentNode.insertBefore(content, targetElement);
+            } else {
+              targetElement.prepend(content);
+            }
+          }
+        };
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', injectBreadcrumb);
+        } else {
+          injectBreadcrumb();
+        }
+        document.addEventListener('shopify:section:load', injectBreadcrumb);
+      })();
+    </script>
+  {%- endif -%}
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "ZeCrumbs (Global)",
+  "target": "body",
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "enable_globally",
+      "label": "Activer le fil d'ariane globalement",
+      "default": true
+    },
+    {
+      "type": "link_list",
+      "id": "menu",
+      "label": "Menu de navigation",
+      "default": "main-menu"
+    },
+    {
+      "type": "header",
+      "content": "Visibilité et Profondeur"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_home",
+      "label": "Afficher 'Accueil'",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_menu_path",
+      "label": "Afficher le chemin du menu",
+      "default": true,
+      "info": "Affiche les catégories parentes trouvées dans le menu."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_collection",
+      "label": "Afficher la collection (Produits)",
+      "default": true,
+      "info": "Affiche la collection du produit courant."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_current",
+      "label": "Afficher l'élément actuel",
+      "default": true,
+      "info": "Affiche le nom du produit/article/page actuel."
+    },
+    {
+      "type": "text",
+      "id": "separator",
+      "label": "Caractère séparateur",
+      "default": ">"
+    },
+    {
+      "type": "select",
+      "id": "separator_type",
+      "label": "Type de séparateur",
+      "options": [
+        { "value": "text", "label": "Texte" },
+        { "value": "svg", "label": "SVG personnalisé" }
+      ],
+      "default": "text"
+    },
+    {
+      "type": "textarea",
+      "id": "separator_svg",
+      "label": "Code SVG du séparateur",
+      "info": "Collez votre code <svg>...</svg> ici. Assurez-vous qu'il ait une largeur/hauteur appropriée (ex: 12px)."
+    },
+    {
+      "type": "header",
+      "content": "Placement technique"
+    },
+    {
+      "type": "text",
+      "id": "injection_selector",
+      "label": "Sélecteur CSS de la cible",
+      "default": "main"
+    },
+    {
+      "type": "select",
+      "id": "injection_placement",
+      "label": "Position par rapport à la cible",
+      "options": [
+        { "value": "before", "label": "Juste AVANT l'élément cible" },
+        { "value": "inside_top", "label": "Au DÉBUT de l'élément cible" }
+      ],
+      "default": "before"
+    },
+    {
+      "type": "header",
+      "content": "Style"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Couleur du texte",
+      "default": "#111827"
+    },
+    {
+      "type": "color",
+      "id": "link_color",
+      "label": "Couleur des liens",
+      "default": "#6B7280"
+    },
+    {
+      "type": "color",
+      "id": "hover_color",
+      "label": "Couleur au survol",
+      "default": "#111827"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Marge supérieure",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Marge inférieure",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 16
+    }
+  ]
+}
+{% endschema %}

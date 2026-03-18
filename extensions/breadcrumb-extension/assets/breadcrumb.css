@@ -1,0 +1,34 @@
+.breadcrumb-nav ol {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+  gap: 0.5rem;
+}
+
+.breadcrumb-nav .breadcrumb-separator {
+  margin: 0 0.25rem;
+  opacity: 0.6;
+}
+
+.breadcrumb-nav a {
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.breadcrumb-nav li {
+  display: flex;
+  align-items: center;
+}
+
+/* Hide scrollbar but allow scrolling */
+.breadcrumb-nav .scrollbar-hide {
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
+}
+.breadcrumb-nav .scrollbar-hide::-webkit-scrollbar {
+  display: none; /* Chrome, Safari and Opera */
+}

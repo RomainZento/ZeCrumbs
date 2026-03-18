@@ -1,0 +1,175 @@
+{%- liquid
+  assign menu_handle = menu | default: settings.menu
+  assign menu = linklists[menu_handle]
+  assign first_element = null
+  assign second_element = null
+  assign third_element = null
+  assign current_page_found_in_menu = false
+
+  # On ne cherche le chemin dans le menu que si l'option est activée
+  if show_menu_path
+    if product
+      assign target_coll_handle = cart.attributes.collectionHandle
+      assign target_coll = null
+      if target_coll_handle != blank
+        assign target_coll = collections[target_coll_handle]
+      endif
+      
+      assign found = false
+      for link in menu.links
+        for sublink in link.links
+          if sublink.type == 'collection_link'
+            if target_coll != blank and sublink.object.handle == target_coll.handle
+               assign first_element = link
+               assign second_element = sublink
+               assign found = true
+               break
+            elsif target_coll == blank
+              for coll in product.collections
+                if coll.handle == sublink.object.handle
+                  assign first_element = link
+                  assign second_element = sublink
+                  assign found = true
+                  break
+                endif
+              endfor
+            endif
+          endif
+          if found
+            break
+          endif
+
+          for subsublink in sublink.links
+            if subsublink.type == 'collection_link'
+              if target_coll != blank and subsublink.object.handle == target_coll.handle
+                 assign first_element = link
+                 assign second_element = sublink
+                 assign third_element = subsublink
+                 assign found = true
+                 break
+              elsif target_coll == blank
+                for coll in product.collections
+                  if coll.handle == subsublink.object.handle
+                    assign first_element = link
+                    assign second_element = sublink
+                    assign third_element = subsublink
+                    assign found = true
+                    break
+                  endif
+                endfor
+              endif
+            endif
+            if found
+              break
+            endif
+          endfor
+          if found
+            break
+          endif
+        endfor
+        if found
+          break
+        endif
+      endfor
+    else
+      for link in menu.links
+         if link.active or link.child_active
+           assign first_element = link
+           if link.active
+             assign current_page_found_in_menu = true
+           endif
+           for sublink in link.links
+             if sublink.active or sublink.child_active
+               assign second_element = sublink
+               if sublink.active
+                 assign current_page_found_in_menu = true
+               endif
+               for subsublink in sublink.links
+                 if subsublink.active or subsublink.child_active
+                   assign third_element = subsublink
+                   if subsublink.active
+                     assign current_page_found_in_menu = true
+                   endif
+                 endif
+               endfor
+             endif
+           endfor
+         endif
+      endfor
+    endif
+  endif
+
+  assign counter = 1
+-%}
+
+<nav class="breadcrumb-nav text-sm flex items-center py-2" aria-label="Breadcrumb">
+  <ol class="flex list-none p-0 m-0 overflow-x-auto whitespace-nowrap scrollbar-hide" itemscope itemtype="https://schema.org/BreadcrumbList">
+    
+    {%- if show_home -%}
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="{{ routes.root_url }}" class="hover:text-gray-900 transition-colors">
+          <span itemprop="name">{{ 'content.home' | t }}</span>
+        </a>
+        <meta itemprop="position" content="{{ counter }}">
+      </li>
+      {%- assign counter = counter | plus: 1 -%}
+    {%- endif -%}
+
+    {%- if show_menu_path -%}
+      {%- if first_element -%}
+        {%- render 'breadcrumb-item', url: first_element.url, name: first_element.title, position: counter, current: first_element.active, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+        {%- assign counter = counter | plus: 1 -%}
+      {%- endif -%}
+      
+      {%- if second_element -%}
+        {%- render 'breadcrumb-item', url: second_element.url, name: second_element.title, position: counter, current: second_element.active, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+        {%- assign counter = counter | plus: 1 -%}
+      {%- endif -%}
+
+      {%- if third_element -%}
+        {%- render 'breadcrumb-item', url: third_element.url, name: third_element.title, position: counter, current: third_element.active, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+        {%- assign counter = counter | plus: 1 -%}
+      {%- endif -%}
+    {%- endif -%}
+
+    {%- if product -%}
+      {%- if show_collection -%}
+        {%- liquid 
+          assign product_collection = collection | default: product.collections.first
+          if product_collection
+            render 'breadcrumb-item', url: product_collection.url, name: product_collection.title, position: counter, current: false, separator: separator, separator_type: separator_type, separator_svg: separator_svg
+            assign counter = counter | plus: 1
+          endif
+        -%}
+      {%- endif -%}
+      {%- if show_current -%}
+        {%- render 'breadcrumb-item', url: product.url, name: product.title, position: counter, current: true, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+      {%- endif -%}
+    {%- elsif request.page_type == 'collection' and current_page_found_in_menu == false -%}
+      {%- if show_current -%}
+        {%- render 'breadcrumb-item', url: collection.url, name: collection.title, position: counter, current: true, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+      {%- endif -%}
+    {%- elsif request.page_type == 'blog' and current_page_found_in_menu == false -%}
+      {%- if show_current -%}
+        {%- render 'breadcrumb-item', url: blog.url, name: blog.title, position: counter, current: true, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+      {%- endif -%}
+    {%- elsif request.page_type == 'article' -%}
+      {%- if current_page_found_in_menu == false -%}
+        {%- render 'breadcrumb-item', url: blog.url, name: blog.title, position: counter, current: false, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+        {%- assign counter = counter | plus: 1 -%}
+        {%- if show_current -%}
+          {%- render 'breadcrumb-item', url: article.url, name: article.title, position: counter, current: true, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+        {%- endif -%}
+      {%- endif -%}
+    {%- elsif request.page_type == 'page' and current_page_found_in_menu == false -%}
+      {%- if show_current -%}
+        {%- render 'breadcrumb-item', url: page.url, name: page.title, position: counter, current: true, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+      {%- endif -%}
+    {%- elsif template == 'cart' -%}
+      {%- if show_current -%}
+        {%- assign cart_title = 'content.cart_title' | t -%}
+        {%- render 'breadcrumb-item', url: routes.cart_url, name: cart_title, position: counter, current: true, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+      {%- endif -%}
+    {%- endif -%}
+  </ol>
+</nav>
