@@ -2,7 +2,7 @@
 
 client_id = "3b511fee1821acd7101396b36fbcd47e"
 name = "ZeCrumbs"
-application_url = "https://example.com"
+application_url = "https://zecrumbs.zento-shop.fr"
 embedded = true
 
 [build]
@@ -17,4 +17,4 @@ api_version = "2026-04"
 scopes = "write_products"
 
 [auth]
-redirect_urls = [ "https://example.com/api/auth" ]
+redirect_urls = [ "https://zecrumbs.zento-shop.fr/api/auth" ]
