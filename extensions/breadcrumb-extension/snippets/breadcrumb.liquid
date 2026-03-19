@@ -17,61 +17,149 @@
       
       assign found = false
       for link in menu.links
-        for sublink in link.links
-          if sublink.type == 'collection_link'
-            if target_coll != blank and sublink.object.handle == target_coll.handle
+        # On vérifie si ce lien correspond à la collection cible ou à "All"
+        assign matches_link = false
+        if link.type == 'collection_link'
+          if target_coll != blank and link.object.handle == target_coll.handle
+            assign matches_link = true
+          elsif target_coll == blank and product.collections contains link.object
+            assign matches_link = true
+          endif
+        elsif link.url contains '/collections/all'
+          assign matches_link = true
+        endif
+
+        if matches_link
+           assign first_element = link
+           assign found = true
+        endif
+        
+        if found == false
+          for sublink in link.links
+            assign matches_sublink = false
+            if sublink.type == 'collection_link'
+              if target_coll != blank and sublink.object.handle == target_coll.handle
+                assign matches_sublink = true
+              elsif target_coll == blank and product.collections contains sublink.object
+                assign matches_sublink = true
+              endif
+            elsif sublink.url contains '/collections/all'
+              assign matches_sublink = true
+            endif
+
+            if matches_sublink
                assign first_element = link
                assign second_element = sublink
                assign found = true
-               break
-            elsif target_coll == blank
-              for coll in product.collections
-                if coll.handle == sublink.object.handle
-                  assign first_element = link
-                  assign second_element = sublink
-                  assign found = true
-                  break
+            endif
+            
+            if found == false
+              for subsublink in sublink.links
+                assign matches_subsublink = false
+                if subsublink.type == 'collection_link'
+                  if target_coll != blank and subsublink.object.handle == target_coll.handle
+                    assign matches_subsublink = true
+                  elsif target_coll == blank and product.collections contains subsublink.object
+                    assign matches_subsublink = true
+                  endif
+                elsif subsublink.url contains '/collections/all'
+                  assign matches_subsublink = true
+                endif
+
+                if matches_subsublink
+                   assign first_element = link
+                   assign second_element = sublink
+                   assign third_element = subsublink
+                   assign found = true
+                endif
+                if found 
+                  break 
                 endif
               endfor
             endif
-          endif
-          if found
-            break
-          endif
-
-          for subsublink in sublink.links
-            if subsublink.type == 'collection_link'
-              if target_coll != blank and subsublink.object.handle == target_coll.handle
-                 assign first_element = link
-                 assign second_element = sublink
-                 assign third_element = subsublink
-                 assign found = true
-                 break
-              elsif target_coll == blank
-                for coll in product.collections
-                  if coll.handle == subsublink.object.handle
-                    assign first_element = link
-                    assign second_element = sublink
-                    assign third_element = subsublink
-                    assign found = true
-                    break
-                  endif
-                endfor
-              endif
-            endif
-            if found
-              break
+            if found 
+              break 
             endif
           endfor
-          if found
-            break
-          endif
-        endfor
-        if found
-          break
+        endif
+        if found 
+          break 
+        endif
+      endfor
+    elsif request.page_type == 'collection'
+      # Recherche intelligente du chemin pour les collections (identique aux produits)
+      assign found = false
+      for link in menu.links
+        assign matches_link = false
+        if link.type == 'collection_link' and link.object.handle == collection.handle
+           assign matches_link = true
+        elsif link.active
+           assign matches_link = true
+        endif
+
+        if matches_link
+           assign first_element = link
+           assign found = true
+           assign current_page_found_in_menu = true
+        endif
+        
+        if found == false
+          for sublink in link.links
+            assign matches_sublink = false
+            if sublink.type == 'collection_link' and sublink.object.handle == collection.handle
+              assign matches_sublink = true
+            elsif sublink.active
+              assign matches_sublink = true
+            endif
+
+            if matches_sublink
+               assign first_element = link
+               assign second_element = sublink
+               assign found = true
+               assign current_page_found_in_menu = true
+            endif
+            
+            if found == false
+              for subsublink in sublink.links
+                assign matches_subsublink = false
+                if subsublink.type == 'collection_link' and subsublink.object.handle == collection.handle
+                  assign matches_subsublink = true
+                elsif subsublink.active
+                  assign matches_subsublink = true
+                endif
+
+                if matches_subsublink
+                   assign first_element = link
+                   assign second_element = sublink
+                   assign third_element = subsublink
+                   assign found = true
+                   assign current_page_found_in_menu = true
+                endif
+                if found 
+                  break 
+                endif
+              endfor
+            endif
+            if found 
+              break 
+            endif
+          endfor
+        endif
+
+        # Nouvelle logique : si on est sur une collection et qu'aucun chemin n'est trouvé,
+        # on regarde si un lien "All" (Catalog) existe au premier niveau pour servir de parent
+        if found == false and link.url contains '/collections/all'
+           assign first_element = link
+           assign found = true
+           # On ne met pas current_page_found_in_menu à true car on veut quand même afficher la collection actuelle à la fin
+        endif
+
+        if found 
+          break 
         endif
       endfor
     else
+      # Pour les autres pages (blog, article, etc.), on suit le marquage .active de Shopify
       for link in menu.links
          if link.active or link.child_active
            assign first_element = link
@@ -134,9 +222,16 @@
 
     {%- if product -%}
       {%- if show_collection -%}
-        {%- liquid 
+          {%- liquid 
           assign product_collection = collection | default: product.collections.first
-          if product_collection
+          
+          # Vérifier si la collection est déjà présente dans le chemin du menu pour éviter les doublons
+          assign already_in_path = false
+          if first_element.url == product_collection.url or second_element.url == product_collection.url or third_element.url == product_collection.url
+            assign already_in_path = true
+          endif
+
+          if product_collection and already_in_path == false
             render 'breadcrumb-item', url: product_collection.url, name: product_collection.title, position: counter, current: false, separator: separator, separator_type: separator_type, separator_svg: separator_svg
             assign counter = counter | plus: 1
           endif
@@ -145,9 +240,11 @@
       {%- if show_current -%}
         {%- render 'breadcrumb-item', url: product.url, name: product.title, position: counter, current: true, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
       {%- endif -%}
-    {%- elsif request.page_type == 'collection' and current_page_found_in_menu == false -%}
-      {%- if show_current -%}
-        {%- render 'breadcrumb-item', url: collection.url, name: collection.title, position: counter, current: true, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+    {%- elsif request.page_type == 'collection' -%}
+      {%- if current_page_found_in_menu == false -%}
+        {%- if show_current -%}
+          {%- render 'breadcrumb-item', url: collection.url, name: collection.title, position: counter, current: true, separator: separator, separator_type: separator_type, separator_svg: separator_svg -%}
+        {%- endif -%}
       {%- endif -%}
     {%- elsif request.page_type == 'blog' and current_page_found_in_menu == false -%}
       {%- if show_current -%}
